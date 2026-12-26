@@ -34,48 +34,52 @@ public class ParkingLotOrchestrator {
         public Ticket parkVehicle(String licenseNumber, VehicleType vehicleType)
         {
             //1. first check if there is active ticket for the provided license, if already exits provide the same ticket
-            if(activeTickets.containsKey(licenseNumber))
+            Ticket alreadyExistingTicket = activeTickets.get(licenseNumber);
+            if(alreadyExistingTicket !=null)
             {
-                return activeTickets.get(licenseNumber);
+                return alreadyExistingTicket;
             }
             //2. get the spot to park the current vehicle
             ParkingSpot spot = parkingStrategy.findSpot(vehicleType, getAllParkingSpots());
+
             if(spot == null)
             {
                 throw new RuntimeException("No parking spot available. Visit later !!!!");
             }
             Ticket ticket = null;
+            boolean spotOccupied = false;
             try {
-                spot.tryOccupy();
+
+                spotOccupied = spot.tryOccupy();
+                if(!spotOccupied)
+                {
+                    throw new RuntimeException("Spot could not be occupied. Kindly retry !!!!");
+                }
 
                 //3. once the parking spot is available lets create ticket
-
                 ticket = createTicket(spot, licenseNumber, vehicleType);
 
                 //4. Update the active ticket map
-                activeTickets.putIfAbsent(licenseNumber, ticket);
+                Ticket existingTicket = activeTickets.putIfAbsent(licenseNumber, ticket);
+
+                if(existingTicket != null)
+                {
+                   if(spotOccupied != false)
+                       spot.release();
+                   ticket.setTicketStatus(TicketStatus.CANCELLED);
+                   activeTickets.remove(licenseNumber, ticket);
+                   return existingTicket;
+
+                }
                 return ticket;
             }
-           catch (Exception e)
-           {
-               spot.release();
-               if(ticket != null)
-               {
-                   ticket.setTicketStatus(TicketStatus.CANCELLED);
-               }
-               if(activeTickets.containsKey(licenseNumber))
-               {
-                   activeTickets.remove(licenseNumber);
-               }
-               throw new RuntimeException("Spot reservation process failed. Kindly retry !!!!");
-           }
-
-
+            catch (Exception e)
+            {
+               rollback(spotOccupied, spot, ticket, licenseNumber);
+               throw new RuntimeException("Spot reservation process failed. Kindly retry !!!!",e);
+            }
         }
 
-
-
-        //1. when a vehicle arrives we need to update the active ticket list and register the license plate and create ticket
         public List<ParkingSpot> getAllParkingSpots()
         {
             List<ParkingSpot> allParkingSpots = new ArrayList<>();
@@ -91,6 +95,15 @@ public class ParkingLotOrchestrator {
              Ticket ticket = new Ticket(UUID.randomUUID(),spot.getSpotId(),licenseNumber, vehicleType, LocalDateTime.now());
              ticket.setTicketStatus(TicketStatus.ACTIVE);
              return ticket;
+
+        }
+
+        public void rollback(boolean spotOccupied, ParkingSpot spot, Ticket ticket, String licenseNumber)
+        {
+            spot.release();
+            if (ticket != null) {
+                ticket.setTicketStatus(TicketStatus.CANCELLED);
+            }
 
         }
 }
