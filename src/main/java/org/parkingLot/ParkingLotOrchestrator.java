@@ -1,51 +1,51 @@
 package org.parkingLot;
 
-import org.parkingLot.enums.TicketStatus;
 import org.parkingLot.enums.VehicleType;
 import org.parkingLot.model.ParkingFloor;
 import org.parkingLot.model.ParkingSpot;
 import org.parkingLot.model.Ticket;
 import org.parkingLot.strategy.ParkingStrategy;
+import org.parkingLot.strategy.PaymentStrategy;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
-public class ParkingLotEntryOrchestrator {
+public class ParkingLotOrchestrator {
 
 
         private final List<ParkingFloor> floors;
         private final ParkingStrategy parkingStrategy;
+        private final Set<String> occupiedSpots;
+        private final Map<UUID, Ticket> activeTickets;// this needs to be thread safe to avoid duplicate license plate addition
+        private PaymentStrategy paymentStrategy;
 
-        private final Map<String, Ticket> activeTickets = new ConcurrentHashMap<>(); // this needs to be thread safe to avoid duplicate license plate addition
-
-        ParkingLotEntryOrchestrator(List<ParkingFloor> floors, ParkingStrategy parkingStrategy)
+        ParkingLotOrchestrator(List<ParkingFloor> floors, ParkingStrategy parkingStrategy)
         {
             this.floors = List.copyOf(floors);
             this.parkingStrategy = parkingStrategy;
+            this.occupiedSpots = new HashSet<>();
+            this.activeTickets = new ConcurrentHashMap<>();
+
 
         }
 
         public Ticket parkVehicle(String licenseNumber, VehicleType vehicleType)
         {
-            //1. first check if there is active ticket for the provided license, if already exits provide the same ticket
-            Ticket alreadyExistingTicket = activeTickets.get(licenseNumber);
-            if(alreadyExistingTicket !=null)
-            {
-                return alreadyExistingTicket;
-            }
-            //2. get the spot to park the current vehicle
+
+            //1. get the spot to park the current vehicle
             ParkingSpot spot = parkingStrategy.findSpot(vehicleType, getAllParkingSpots());
 
             if(spot == null)
             {
                 throw new RuntimeException("No parking spot available. Visit later !!!!");
             }
+
+            occupiedSpots.add(spot.getSpotId());
+
             Ticket ticket = null;
             boolean spotOccupied = false;
             boolean ticketRegistered = false;
@@ -57,27 +57,9 @@ public class ParkingLotEntryOrchestrator {
                     throw new RuntimeException("Spot could not be occupied. Kindly retry !!!!");
                 }
 
-                //3. once the parking spot is available lets create ticket
                 ticket = createTicket(spot, licenseNumber, vehicleType);
 
-
-                //4. Update the active ticket map
-                Ticket existingTicket = activeTickets.putIfAbsent(licenseNumber, ticket);
-
-                if(existingTicket != null)
-                {
-
-                    if (spotOccupied == true)
-                        spot.release();
-                    if (ticket != null) {
-                        ticket.setTicketStatus(TicketStatus.CANCELLED);
-                    }
-                    return existingTicket;
-
-                }
-
-                ticketRegistered = true;
-
+                Ticket existingTicket = activeTickets.putIfAbsent(ticket.getTicketId(), ticket);
                 return ticket;
             }
             catch (Exception originalException)
@@ -85,6 +67,35 @@ public class ParkingLotEntryOrchestrator {
                rollback(spotOccupied, spot, ticket, licenseNumber, ticketRegistered,originalException);
                throw new RuntimeException("Spot reservation process failed. Kindly retry !!!!",originalException);
             }
+        }
+
+        public double exitVehicle(UUID ticketId, PaymentStrategy paymentStrategy)
+        {
+            if(ticketId == null )
+            {
+                throw new RuntimeException("Invalid ticketID");
+            }
+
+            Ticket ticket = activeTickets.get(ticketId);
+            if(ticket == null)
+            {
+                throw new RuntimeException("Ticket not found or already used");
+            }
+            LocalDateTime exitTime = LocalDateTime.now();
+            double fee = computeFee(ticket.getEntryTime(), exitTime, ticket.getVehicleType(), paymentStrategy);
+            occupiedSpots.remove(ticket.getSpotId());
+            activeTickets.remove(ticketId);
+            return fee;
+
+
+
+        }
+        private double computeFee(LocalDateTime entryTime, LocalDateTime exitTime, VehicleType vehicleType, PaymentStrategy paymentStrategy)
+        {
+            long duration = ChronoUnit.HOURS.between(entryTime, exitTime);
+            return  duration * paymentStrategy.getRate(vehicleType);
+
+
         }
 
         public List<ParkingSpot> getAllParkingSpots()
@@ -100,7 +111,6 @@ public class ParkingLotEntryOrchestrator {
         public Ticket createTicket(ParkingSpot spot, String licenseNumber, VehicleType vehicleType)
         {
              Ticket ticket = new Ticket(UUID.randomUUID(),spot.getSpotId(),licenseNumber, vehicleType, LocalDateTime.now());
-             ticket.setTicketStatus(TicketStatus.ACTIVE);
              return ticket;
 
         }

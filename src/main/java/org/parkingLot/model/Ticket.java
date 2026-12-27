@@ -8,9 +8,15 @@ import java.util.UUID;
 
 public class Ticket {
 
+
     private final UUID ticketId;
     private final LocalDateTime entryTime;
     private LocalDateTime exitTime;
+
+    public String getSpotId() {
+        return spotId;
+    }
+
     private final String spotId;
     private final String licensePlate;
     private final VehicleType vehicleType;
@@ -25,6 +31,18 @@ public class Ticket {
         ticketStatus = TicketStatus.ACTIVE;
     }
 
+
+    public UUID getTicketId() {
+        return ticketId;
+    }
+
+    public VehicleType getVehicleType() {
+        return vehicleType;
+    }
+
+    public LocalDateTime getEntryTime() {
+        return entryTime;
+    }
 
 
     public void cancelTicketBooking()

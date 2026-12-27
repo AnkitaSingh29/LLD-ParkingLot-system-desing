@@ -6,10 +6,11 @@ import org.parkingLot.model.ParkingFloor;
 import org.parkingLot.model.ParkingSpot;
 import org.parkingLot.model.Ticket;
 import org.parkingLot.strategy.FirstAvailableParkingStrategy;
+import org.parkingLot.strategy.HourlyPaymentStrategy;
 
 import java.util.List;
 
-public class ParkingLotEntryGate {
+public class ParkingLotGateService {
     public static void main(String[] args)
     {
         ParkingSpot spot1 = new ParkingSpot("Spot1", SpotType.COMPACT);
@@ -33,9 +34,9 @@ public class ParkingLotEntryGate {
         List<ParkingFloor> floors = List.of(floor1, floor2);
         //My building is ready now I can go ahead and allow the vehicles to come in
 
-        ParkingLotEntryOrchestrator orchestrator = new ParkingLotEntryOrchestrator(floors, new FirstAvailableParkingStrategy());
+        ParkingLotOrchestrator orchestrator = new ParkingLotOrchestrator(floors, new FirstAvailableParkingStrategy());
         Ticket ticket = orchestrator.parkVehicle("17K23492D", VehicleType.TRUCK);
 
-
+        System.out.println(orchestrator.exitVehicle(ticket.getTicketId(),new HourlyPaymentStrategy()));
     }
 }
