@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
-public class ParkingLotOrchestrator {
+public class ParkingLotEntryOrchestrator {
 
 
         private final List<ParkingFloor> floors;
@@ -24,7 +24,7 @@ public class ParkingLotOrchestrator {
 
         private final Map<String, Ticket> activeTickets = new ConcurrentHashMap<>(); // this needs to be thread safe to avoid duplicate license plate addition
 
-        ParkingLotOrchestrator(List<ParkingFloor> floors, ParkingStrategy parkingStrategy)
+        ParkingLotEntryOrchestrator(List<ParkingFloor> floors, ParkingStrategy parkingStrategy)
         {
             this.floors = List.copyOf(floors);
             this.parkingStrategy = parkingStrategy;
@@ -48,6 +48,7 @@ public class ParkingLotOrchestrator {
             }
             Ticket ticket = null;
             boolean spotOccupied = false;
+            boolean ticketRegistered = false;
             try {
 
                 spotOccupied = spot.tryOccupy();
@@ -59,24 +60,30 @@ public class ParkingLotOrchestrator {
                 //3. once the parking spot is available lets create ticket
                 ticket = createTicket(spot, licenseNumber, vehicleType);
 
+
                 //4. Update the active ticket map
                 Ticket existingTicket = activeTickets.putIfAbsent(licenseNumber, ticket);
 
                 if(existingTicket != null)
                 {
-                   if(spotOccupied != false)
-                       spot.release();
-                   ticket.setTicketStatus(TicketStatus.CANCELLED);
-                   activeTickets.remove(licenseNumber, ticket);
-                   return existingTicket;
+
+                    if (spotOccupied == true)
+                        spot.release();
+                    if (ticket != null) {
+                        ticket.setTicketStatus(TicketStatus.CANCELLED);
+                    }
+                    return existingTicket;
 
                 }
+
+                ticketRegistered = true;
+
                 return ticket;
             }
-            catch (Exception e)
+            catch (Exception originalException)
             {
-               rollback(spotOccupied, spot, ticket, licenseNumber);
-               throw new RuntimeException("Spot reservation process failed. Kindly retry !!!!",e);
+               rollback(spotOccupied, spot, ticket, licenseNumber, ticketRegistered,originalException);
+               throw new RuntimeException("Spot reservation process failed. Kindly retry !!!!",originalException);
             }
         }
 
@@ -98,12 +105,35 @@ public class ParkingLotOrchestrator {
 
         }
 
-        public void rollback(boolean spotOccupied, ParkingSpot spot, Ticket ticket, String licenseNumber)
+        public void rollback(boolean spotOccupied, ParkingSpot spot, Ticket ticket, String licenseNumber, boolean ticketRegistered, Exception originalException)
         {
-            spot.release();
-            if (ticket != null) {
-                ticket.setTicketStatus(TicketStatus.CANCELLED);
+            if(spotOccupied == true) {
+
+                try{
+                    spot.release();
+                } catch (Exception cleanupException) {
+                    originalException.addSuppressed(cleanupException);
+                }
             }
+            if (ticket != null) {
+                try {
+                    ticket.cancelTicketBooking();
+                }
+                catch (Exception cleanupException) {
+                    originalException.addSuppressed(cleanupException);
+                }
+            }
+
+            if(ticket!= null && ticketRegistered )
+            {
+                try{
+                    activeTickets.remove(licenseNumber, ticket);
+                }
+                catch (Exception cleanupException) {
+                    originalException.addSuppressed(cleanupException);
+                }
+            }
+
 
         }
 }

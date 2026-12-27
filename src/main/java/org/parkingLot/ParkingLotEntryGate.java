@@ -9,7 +9,7 @@ import org.parkingLot.strategy.FirstAvailableParkingStrategy;
 
 import java.util.List;
 
-public class ParkingLotEntry {
+public class ParkingLotEntryGate {
     public static void main(String[] args)
     {
         ParkingSpot spot1 = new ParkingSpot("Spot1", SpotType.COMPACT);
@@ -33,7 +33,7 @@ public class ParkingLotEntry {
         List<ParkingFloor> floors = List.of(floor1, floor2);
         //My building is ready now I can go ahead and allow the vehicles to come in
 
-        ParkingLotOrchestrator orchestrator = new ParkingLotOrchestrator(floors, new FirstAvailableParkingStrategy());
+        ParkingLotEntryOrchestrator orchestrator = new ParkingLotEntryOrchestrator(floors, new FirstAvailableParkingStrategy());
         Ticket ticket = orchestrator.parkVehicle("17K23492D", VehicleType.TRUCK);
 
 

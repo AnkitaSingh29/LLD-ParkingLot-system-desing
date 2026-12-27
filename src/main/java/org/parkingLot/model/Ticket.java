@@ -10,11 +10,11 @@ public class Ticket {
 
     private final UUID ticketId;
     private final LocalDateTime entryTime;
-    LocalDateTime exitTime;
+    private LocalDateTime exitTime;
     private final String spotId;
     private final String licensePlate;
-    VehicleType vehicleType;
-    TicketStatus ticketStatus;
+    private VehicleType vehicleType;
+    private TicketStatus ticketStatus;
 
     public Ticket(UUID ticketId,String spotId, String licensePlate, VehicleType vehicleType, LocalDateTime entryTime) {
         this.ticketId = ticketId;
@@ -22,6 +22,7 @@ public class Ticket {
         this.licensePlate = licensePlate;
         this.vehicleType = vehicleType;
         this.entryTime = entryTime;
+        ticketStatus = TicketStatus.ACTIVE;
     }
 
 
@@ -29,7 +30,19 @@ public class Ticket {
         this.exitTime = exitTime;
     }
 
-    public void setTicketStatus(TicketStatus ticketStatus) {
-        this.ticketStatus = ticketStatus;
+    public void cancelTicketBooking()
+    {
+        if(ticketStatus == TicketStatus.ACTIVE)
+            ticketStatus = TicketStatus.CANCELLED;
     }
+    public void completeTicketBooking()
+    {
+        if(ticketStatus== TicketStatus.ACTIVE) {
+            ticketStatus = TicketStatus.COMPLETED;
+            setExitTime(LocalDateTime.now());
+        }
+
+
+    }
+
 }
