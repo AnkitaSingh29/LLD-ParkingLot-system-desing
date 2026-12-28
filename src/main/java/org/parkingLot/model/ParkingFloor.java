@@ -20,4 +20,11 @@ public class ParkingFloor {
         return Collections.unmodifiableList(parkingSpots);
     }
 
+    @Override
+    public String toString() {
+        return "ParkingFloor{" +
+                "floorId='" + floorId + '\'' +
+                ", parkingSpots=" + parkingSpots +
+                '}';
+    }
 }

@@ -13,9 +13,7 @@ public class Ticket {
     private final LocalDateTime entryTime;
     private LocalDateTime exitTime;
 
-    public String getSpotId() {
-        return spotId;
-    }
+
 
     private final String spotId;
     private final String licensePlate;
@@ -31,9 +29,15 @@ public class Ticket {
         ticketStatus = TicketStatus.ACTIVE;
     }
 
-
+    public String getSpotId() {
+        return spotId;
+    }
     public UUID getTicketId() {
         return ticketId;
+    }
+
+    public String getlicensePlate() {
+        return licensePlate;
     }
 
     public VehicleType getVehicleType() {
@@ -45,7 +49,7 @@ public class Ticket {
     }
 
 
-    public void cancelTicketBooking()
+    public synchronized void cancelTicketBooking()
     {
         if(ticketStatus == TicketStatus.ACTIVE) {
             ticketStatus = TicketStatus.CANCELLED;
@@ -53,7 +57,7 @@ public class Ticket {
         else
             throw new IllegalStateException("Cannot cancel inactive status ticket. The current ticket status is"+ticketStatus);
     }
-    public void completeTicketBooking()
+    public synchronized void completeTicketBooking()
     {
         if(ticketStatus== TicketStatus.ACTIVE) {
             ticketStatus = TicketStatus.COMPLETED;
@@ -63,5 +67,16 @@ public class Ticket {
             throw new IllegalStateException("Cannot complete inactive status ticket. The current ticket status is"+ticketStatus);
     }
 
+    @Override
+    public String toString() {
+        return "Ticket{" +
+                "entryTime=" + entryTime +
+                ", exitTime=" + exitTime +
+                ", spotId='" + spotId + '\'' +
+                ", licensePlate='" + licensePlate + '\'' +
+                ", vehicleType=" + vehicleType +
+                ", ticketStatus=" + ticketStatus +
+                '}';
+    }
 }
 

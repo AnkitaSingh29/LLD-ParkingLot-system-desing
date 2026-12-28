@@ -2,7 +2,7 @@ package org.parkingLot.strategy;
 
 import org.parkingLot.enums.VehicleType;
 
-public class HourlyPaymentStrategy implements PricingStrategy {
+public class HourlyPricingStrategy implements PricingStrategy {
 
     public Double getRate(VehicleType vehicleType)
     {

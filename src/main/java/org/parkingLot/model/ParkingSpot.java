@@ -43,4 +43,12 @@ public class ParkingSpot {
         return spotId;
     }
 
+    @Override
+    public String toString() {
+        return "ParkingSpot{" +
+                "spotId='" + spotId + '\'' +
+                ", spotType=" + spotType +
+                ", occupancy=" + occupancy +
+                '}';
+    }
 }
